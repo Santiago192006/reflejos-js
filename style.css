@@ -1,0 +1,49 @@
+#forma { /* Aplica estilos al elemento con id="forma", que es el div que aparece aleatoriamente para 
+    medir los reflejos.*/
+
+    width: 200px; /*Define el tamaño inicial del div: 200 píxeles de ancho y alto.*/
+    height: 200px;
+    background-color: red; /*Color de fondo inicial: rojo.*/
+    position: relative; /*Define que la posición del div será relativa a su posición normal en el 
+    flujo del documento.*/
+    top: 100px; /*Desplaza el div desde su posición normal:
+                100px hacia abajo.
+                100px hacia la derecha.*/
+    left: 100px;
+}
+.bold {
+    font-size:bold; /*Aplica a cualquier elemento que tenga class="bold":
+                        Cambia el grosor del texto a negrita.*/
+}
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, Helvetica, sans-serif;
+
+    /* Fondo amigable */
+    background: linear-gradient(135deg, #5f2c82, #49a09d);
+
+    /* Centrado horizontal del texto */
+    text-align: center;
+
+    color: white;
+}
+h1 {
+    margin-top: 40px;
+    font-size: 36px;
+}
+
+h2 {
+    margin-top: 10px;
+    font-weight: normal;
+    opacity: 0.9;
+}
+.autor {
+    font-size: 14px;
+    opacity: 0.8;
+    margin-bottom: 30px;
+}
+
+
+
+
