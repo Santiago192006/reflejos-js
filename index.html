@@ -1,26 +1,52 @@
-<html>
-    <head>
-        <meta charset="utf-8"> <!--Identificador de lenguaje-->
-        <title>Comprueba tus reflejos</title>
-        <link rel="stylesheet" type="text/css" href="style.css"> <!--Extension al estilo en forma de cascada
-        CSS de la pagina-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reflejos — Santiago Cárdenas</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-        <style type="text/css">
-        </style>
-    </head>
-    <body> <!--Cuerpo-->
-        <p class="autor">Por Santiago Cárdenas · Proyecto JavaScript</p>
-        <h1>Comprueba tus reflejos!</h1>
-        <h2>Haz click en las figuras tan rapido como puedes!</h2>
-        
-        <p class="bold">Tiempo de reacción: <span id="Tiempo_de_reaccion"></span></p> <!--Clase para poner
-        en negrilla y span para visualizar el tiempo de reaccion que se mostrara dinamicamente con JavaScript-->
-        
-        <div id="forma"></div> <!--El id="forma" permite que JavaScript controle este div 
-        para mostrar una figura con forma, color y posición aleatoria.--> 
-        
-        <script type="text/javascript" src="script.js"></script><!--Conecta el archivo script.js al HTML.
-        Es el archivo que contiene la lógica para generar las figuras, medir el tiempo, y mostrarlo-->
+    <canvas id="bg-canvas"></canvas>
 
-    </body>
+    <!-- HUD superior -->
+    <header class="hud">
+        <span class="autor">⟨ Santiago Cárdenas · JS Project ⟩</span>
+        <div class="stats">
+            <div class="stat-box">
+                <span class="stat-label">NIVEL</span>
+                <span class="stat-value neon-yellow" id="nivel">1</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">TIEMPO</span>
+                <span class="stat-value" id="Tiempo_de_reaccion">—</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">RÉCORD</span>
+                <span class="stat-value neon-green" id="mejor_tiempo">—</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">CLICKS</span>
+                <span class="stat-value neon-pink" id="contador">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Pantalla de inicio / game over -->
+    <div class="center-title" id="pantalla-inicio">
+        <h1 class="titulo-glitch" data-text="REFLEJOS">REFLEJOS</h1>
+        <p class="subtitulo">Haz click en las figuras tan rápido como puedes</p>
+        <button class="btn-start" id="btn-inicio">INICIAR</button>
+    </div>
+
+    <!-- Área de juego -->
+    <div id="game-area"></div>
+
+    <!-- FX -->
+    <div id="click-fx"></div>
+
+    <script src="script.js"></script>
+</body>
 </html>

@@ -1,70 +1,332 @@
-var inicio = new Date().getTime(); /*Alcance global Guarda el tiempo actual en milisegundos 
-(desde 1970). Se usa para calcular cuánto tarda el usuario en reaccionar.*/
+/* ============================================
+   REFLEJOS — Script v2.0
+   Santiago Cárdenas · Proyecto JavaScript
+   ============================================ */
 
-    function obtener_color_aleatorio() { /*Se define la funcion. Esta función no recibe parámetros y 
-    devolverá un color aleatorio en formato hexadecimal, como #3FA1C2.*/
+// ---- Estado del juego ----
+var inicio = 0;
+var jugando = false;
+var mejorTiempo = Infinity;
+var clicks = 0;       // clicks totales
+var clicks_nivel = 0;  // clicks acumulados en el nivel actual
+var nivel  = 1;
+var figuras_activas   = [];
+var timeouts_aparicion = [];
+var TIEMPO_LIMITE = 3000;
 
-        var letters = '0123456789ABCDEF'.split(''); //Crea un array de caracteres hexadecimales:
-        //'0123456789ABCDEF' es una cadena de 16 caracteres válidos para formar un color hexadecimal.
-        //.split('') convierte esa cadena en un array:
+// ---- Config por nivel ----
+function config_nivel(n) {
+    return {
+        figuras:   Math.min(n, 5),
+        delay_min: Math.max(200,  800 - (n - 1) * 120),
+        delay_max: Math.max(600, 2000 - (n - 1) * 250),
+    };
+}
 
-        var color = '#'; /* Inicializa la variable color con el carácter #, que es cómo inician todos 
-        los colores hexadecimales en CSS.*/
+// ---- Colores neón ----
+var coloresNeon = [
+    '#00f5ff','#ff2d78','#39ff14',
+    '#ffe600','#bf00ff','#ff6600',
+    '#00ffaa','#ff007f',
+];
 
-        for (var i = 0; i < 6; i++) { //Comienza un bucle que se repite 6 veces (porque los colores hexadecimales 
-        // tienen 6 dígitos luego del #).
+// ---- Referencias DOM ----
+var btnInicio      = document.getElementById('btn-inicio');
+var pantallaInicio = document.getElementById('pantalla-inicio');
+var gameArea       = document.getElementById('game-area');
+var spanTiempo     = document.getElementById('Tiempo_de_reaccion');
+var spanMejor      = document.getElementById('mejor_tiempo');
+var spanClicks     = document.getElementById('contador');
+var spanNivel      = document.getElementById('nivel');
 
-            color += letters[Math.round(Math.random()*15)]; //En cada vuelta del bucle:
-            //Math.random()*15 genera un número aleatorio entre 0 y 15.
-            //Math.round(...) redondea ese número al entero más cercano (entre 0 y 15).
-            //letters[...] selecciona un carácter de ese índice.
-            //Se concatena ese carácter al color.  Al final del bucle, habrás generado algo como:#3A9F2C
+// ---- Botón iniciar ----
+btnInicio.addEventListener('click', function () {
+    pantallaInicio.style.display = 'none';
+    iniciar_juego();
+});
+
+// ---- Iniciar / Reiniciar ----
+function iniciar_juego() {
+    limpiar_todo();
+    clicks = 0; clicks_nivel = 0; nivel = 1; mejorTiempo = Infinity;
+    jugando = true;
+    spanClicks.textContent = '0';
+    spanTiempo.textContent = '—';
+    spanMejor.textContent  = '—';
+    spanNivel.textContent  = '1';
+    programar_nivel();
+}
+
+// ---- Limpiar timers y figuras ----
+function limpiar_todo() {
+    jugando = false;
+    timeouts_aparicion.forEach(clearTimeout);
+    timeouts_aparicion = [];
+    figuras_activas.forEach(function (o) { clearTimeout(o.timer); });
+    figuras_activas = [];
+    gameArea.querySelectorAll('.figura').forEach(function (f) { f.remove(); });
+}
+
+function limpiar_figuras_activas() {
+    timeouts_aparicion.forEach(clearTimeout);
+    timeouts_aparicion = [];
+    figuras_activas.forEach(function (o) {
+        clearTimeout(o.timer);
+        if (o.el.parentNode) o.el.remove();
+    });
+    figuras_activas = [];
+}
+
+// ---- Programar figuras del nivel ----
+function programar_nivel() {
+    if (!jugando) return;
+    var cfg = config_nivel(nivel);
+    for (var i = 0; i < cfg.figuras; i++) {
+        var delay = cfg.delay_min + Math.random() * (cfg.delay_max - cfg.delay_min);
+        var t = setTimeout(aparecer_Forma, delay + i * 180);
+        timeouts_aparicion.push(t);
+    }
+}
+
+// ---- Área jugable ----
+function get_area_jugable() {
+    var hudH = document.querySelector('.hud').offsetHeight || 58;
+    var m = 16;
+    return {
+        areaW: window.innerWidth - m * 2,
+        areaH: window.innerHeight - hudH - m * 2,
+        offsetX: m,
+        offsetY: hudH + m
+    };
+}
+
+// ---- Crear figura ----
+function aparecer_Forma() {
+    if (!jugando) return;
+
+    var tamano = Math.floor(Math.random() * 70) + 55;
+    var area   = get_area_jugable();
+    var left   = area.offsetX + Math.random() * Math.max(area.areaW - tamano, 0);
+    var top    = area.offsetY + Math.random() * Math.max(area.areaH - tamano, 0);
+    var color  = coloresNeon[Math.floor(Math.random() * coloresNeon.length)];
+    var esCirculo = Math.random() > 0.5;
+    var br = esCirculo ? '50%' : '12px';
+
+    var el = document.createElement('div');
+    el.className = 'figura forma-animada';
+    el.style.cssText = [
+        'position:absolute',
+        'width:'  + tamano + 'px',
+        'height:' + tamano + 'px',
+        'left:'   + left   + 'px',
+        'top:'    + top    + 'px',
+        'background-color:' + color,
+        'border-radius:' + br,
+        'cursor:crosshair',
+        'box-shadow:0 0 25px ' + color + ',0 0 50px ' + color + '80,inset 0 0 20px rgba(255,255,255,0.15)',
+        'display:block',
+        'overflow:hidden',
+    ].join(';');
+
+    // Barra cuenta regresiva
+    var barra = document.createElement('div');
+    barra.style.cssText = [
+        'position:absolute',
+        'bottom:0;left:0',
+        'height:5px;width:100%',
+        'border-radius:0 0 ' + br + ' ' + br,
+        'background:rgba(255,255,255,0.9)',
+        'transform-origin:left',
+        'animation:barra-vaciar ' + TIEMPO_LIMITE + 'ms linear forwards',
+    ].join(';');
+    el.appendChild(barra);
+
+    gameArea.appendChild(el);
+
+    var tiempoAparecer = new Date().getTime();
+
+    // Timer de pérdida
+    var idTimer = setTimeout(function () {
+        if (!jugando || !el.parentNode) return;
+        el.classList.add('figura-expira');
+        setTimeout(function () { game_over(); }, 420);
+    }, TIEMPO_LIMITE);
+
+    var obj = { el: el, timer: idTimer };
+    figuras_activas.push(obj);
+
+    // Click en figura
+    el.addEventListener('click', function (e) {
+        if (!jugando) return;
+        e.stopPropagation();
+        clearTimeout(idTimer);
+        figuras_activas = figuras_activas.filter(function (o) { return o.el !== el; });
+
+        var fin = new Date().getTime();
+        var dif = ((fin - tiempoAparecer) / 1000).toFixed(3);
+
+        mostrar_click_fx(e.clientX, e.clientY);
+        el.classList.add('figura-click');
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 250);
+
+        clicks++;
+        clicks_nivel++;
+        spanClicks.textContent = clicks;
+        spanTiempo.textContent = dif + 's';
+
+        if (parseFloat(dif) < mejorTiempo) {
+            mejorTiempo = parseFloat(dif);
+            spanMejor.textContent = dif + 's';
+            if (clicks > 1) mostrar_toast('¡Nuevo récord! 🏆');
+        } else {
+            var msg = clasificar_tiempo(parseFloat(dif));
+            if (msg) mostrar_toast(msg);
         }
-        return color; // Devuelve el color hexadecimal generado como resultado de la función.
-    }
 
-    function aparecer_Forma() { /*Declara una función llamada aparecer_Forma, que se encarga de mostrar 
-    una figura aleatoria con color, forma, posición y tamaño.*/
-
-        var top = Math.random()*400;/* Genera posiciones aleatorias: distancia desde el borde superior. 
-        Math.random()*400 devuelve un número entre 0 y 400, lo que posiciona la figura aleatoriamente en un 
-        /área de 400x400 píxeles.*/
-        var left = Math.random()*400;/* Genera posiciones aleatorias: distancia desde el borde izquierdo
-        Math.random()*400 devuelve un número entre 0 y 400, lo que posiciona la figura aleatoriamente en un 
-        área de 400x400 píxeles.*/
-
-        var width = (Math.random()*200)+100; /*Genera un tamaño aleatorio para la figura:
-        De 100 a 300 píxeles (porque se suma 100 al valor aleatorio entre 0 y 200).*/
-        var Coloar_Aleatorio = obtener_color_aleatorio(); /* Llama a la función anterior para obtener un color 
-        hexadecimal aleatorio y lo guarda en la variable Coloar_Aleatorio.*/
-
-        if (Math.random()>0.5) { //Decide la forma de la figura:
-            document.getElementById("forma").style.borderRadius = "50%"; //Si el número aleatorio es mayor a 0.5 → círculo (50%).
+        // Meta del nivel: nivel × 10 clicks
+        var meta = nivel * 10;
+        if (clicks_nivel >= meta) {
+            clicks_nivel = 0;
+            nivel++;
+            spanNivel.textContent = nivel;
+            mostrar_level_up(nivel);
+            limpiar_figuras_activas();
+            setTimeout(programar_nivel, 700);
+        } else {
+            // Reponer UNA figura para mantener siempre N figuras en pantalla
+            var cfg = config_nivel(nivel);
+            var delay = cfg.delay_min + Math.random() * (cfg.delay_max - cfg.delay_min);
+            var t = setTimeout(aparecer_Forma, delay);
+            timeouts_aparicion.push(t);
         }
-        else {
-            document.getElementById("forma").style.borderRadius = "0%"; //Si no → cuadrado (0%).
+    });
+}
+
+// ---- Game Over ----
+function game_over() {
+    limpiar_todo();
+
+    // Flash rojo
+    var flash = document.createElement('div');
+    flash.id = 'flash-gameover';
+    document.body.appendChild(flash);
+    setTimeout(function () { flash.remove(); }, 700);
+
+    var titulo    = pantallaInicio.querySelector('.titulo-glitch');
+    var subtitulo = pantallaInicio.querySelector('.subtitulo');
+    var btn       = pantallaInicio.querySelector('.btn-start');
+
+    titulo.textContent = 'PERDISTE';
+    titulo.setAttribute('data-text', 'PERDISTE');
+    titulo.style.cssText = 'color:#ff2d78;text-shadow:0 0 20px #ff2d78,0 0 40px #ff2d78';
+
+    subtitulo.innerHTML =
+        '⏱ No hiciste click a tiempo<br>' +
+        '<span style="color:#00f5ff">Clicks: ' + clicks + '</span>' +
+        ' &nbsp;·&nbsp; ' +
+        '<span style="color:#39ff14">Nivel: ' + nivel + '</span>' +
+        (mejorTiempo < Infinity
+            ? '<br><span style="color:#ffe600">Mejor reacción: ' + mejorTiempo.toFixed(3) + 's</span>'
+            : '');
+
+    btn.textContent = 'REINTENTAR';
+    btn.style.background  = '#ff2d78';
+    btn.style.boxShadow   = '0 0 20px #ff2d78,0 0 40px rgba(255,45,120,0.4)';
+
+    pantallaInicio.style.display = 'flex';
+
+    // Resetear handler del botón
+    var nuevoBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(nuevoBtn, btn);
+    nuevoBtn.addEventListener('click', function () {
+        titulo.textContent = 'REFLEJOS';
+        titulo.setAttribute('data-text', 'REFLEJOS');
+        titulo.style.cssText = '';
+        subtitulo.innerHTML = 'Haz click en las figuras tan rápido como puedes';
+        nuevoBtn.textContent = 'INICIAR';
+        nuevoBtn.style.background = '';
+        nuevoBtn.style.boxShadow  = '';
+        pantallaInicio.style.display = 'none';
+        iniciar_juego();
+    });
+}
+
+// ---- Feedback de tiempo ----
+function clasificar_tiempo(t) {
+    if (t < 0.2)  return '⚡ INCREÍBLE — ' + (t*1000).toFixed(0) + 'ms';
+    if (t < 0.35) return '🔥 Muy rápido!';
+    if (t < 0.5)  return '✅ Bien!';
+    if (t > 1.5)  return '😴 Lento...';
+    return null;
+}
+
+// ---- Banner Level Up ----
+function mostrar_level_up(n) {
+    var el = document.createElement('div');
+    el.className = 'level-up-banner';
+    el.innerHTML = 'NIVEL <span>' + n + '</span>';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 1400);
+}
+
+// ---- Efecto click ----
+function mostrar_click_fx(x, y) {
+    var fx = document.getElementById('click-fx');
+    fx.style.left = x + 'px';
+    fx.style.top  = y + 'px';
+    fx.classList.remove('pop');
+    void fx.offsetWidth;
+    fx.classList.add('pop');
+}
+
+// ---- Toast ----
+var toastTimeout = null;
+function mostrar_toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'toast'; t.className = 'toast';
+        document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(function () { t.classList.remove('show'); }, 1400);
+}
+
+// ---- Canvas partículas ----
+(function () {
+    var canvas = document.getElementById('bg-canvas');
+    var ctx    = canvas.getContext('2d');
+    var pts    = [];
+
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    function nuevo() {
+        return {
+            x: Math.random()*canvas.width, y: Math.random()*canvas.height,
+            vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4,
+            r: Math.random()*1.5+.5,
+            color:['#00f5ff','#ff2d78','#39ff14','#bf00ff'][Math.floor(Math.random()*4)],
+            alpha:Math.random()*.5+.2
+        };
+    }
+    function init() { resize(); pts=[]; for(var i=0;i<55;i++) pts.push(nuevo()); }
+    function draw() {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        for(var i=0;i<pts.length;i++) for(var j=i+1;j<pts.length;j++){
+            var dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y, d=Math.sqrt(dx*dx+dy*dy);
+            if(d<120){ ctx.beginPath(); ctx.strokeStyle='rgba(0,245,255,'+(0.08*(1-d/120))+')'; ctx.lineWidth=.5; ctx.moveTo(pts[i].x,pts[i].y); ctx.lineTo(pts[j].x,pts[j].y); ctx.stroke(); }
         }
-
-        document.getElementById("forma").style.display = "block"; // Muestra el div con id="forma", que antes estaba oculto.
-        document.getElementById("forma").style.top = top; //Posiciona la figura en la página usando los valores aleatorios top y left.
-        document.getElementById("forma").style.left = left; //Posiciona la figura en la página usando los valores aleatorios top y left.
-        document.getElementById("forma").style.width = width; // Ajusta el tamaño de la figura
-        document.getElementById("forma").style.height = width; //  Ajusta el tamaño de la figura
-        document.getElementById("forma").style.backgroundColor = Coloar_Aleatorio; //Aplica el color aleatorio de fondo a la figura.
-
-        inicio = new Date().getTime(); //Registra el momento en que apareció la figura para luego calcular cuánto tardó el usuario en hacer clic.
+        pts.forEach(function(p){
+            ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+            ctx.fillStyle=p.color; ctx.globalAlpha=p.alpha; ctx.shadowBlur=6; ctx.shadowColor=p.color; ctx.fill();
+            ctx.globalAlpha=1; ctx.shadowBlur=0;
+            p.x+=p.vx; p.y+=p.vy;
+            if(p.x<0||p.x>canvas.width) p.vx*=-1;
+            if(p.y<0||p.y>canvas.height) p.vy*=-1;
+        });
+        requestAnimationFrame(draw);
     }
-
-    function aparecer_Forma_despues_de_retraso(){ //Espera entre 0 y 2 segundos antes de llamar a aparecer_Forma().
-        setTimeout(aparecer_Forma, Math.random()*2000); /*setTimeout(función, milisegundos) retrasa la ejecución.
-        /Math.random()*2000 genera un valor entre 0 y 2000 milisegundos (2 segundos).*/
-    }
-
-    document.getElementById("forma").onclick = function () { //Define qué pasa cuando haces clic en la figura:
-        document.getElementById("forma").style.display = "none"; //Oculta la figura después del clic.
-        var fin = new Date().getTime(); // Guarda el tiempo en que hiciste clic.
-        var Diferencia = (fin - inicio)/1000; /*Calcula cuántos segundos pasaron desde que apareció la figura hasta que hiciste clic.
-        (fin - inicio) da milisegundos, al dividir entre 1000 lo convertimos a segundos.*/
-        document.getElementById("Tiempo_de_reaccion").innerHTML = + Diferencia + "s"; //Muestra el tiempo de reacción dentro del <span id="Tiempo_de_reaccion">.
-        aparecer_Forma_despues_de_retraso (); //Después del clic, espera un nuevo retraso aleatorio y vuelve a mostrar una figura.
-    }
+    window.addEventListener('resize', resize);
+    init(); draw();
+})();
